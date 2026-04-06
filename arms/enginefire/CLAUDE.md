@@ -34,34 +34,214 @@ Java21을 사용하는 Engine-Fire 모듈은 암스 요구사항과 ALM 이슈�
 src/
 ├── main/                    
 │    └── java/               
-│       ├── api/                                  # API 개발  
-│       ├── config/                               # 설정 Bean
-│       └── egovframework.javaservice.esframework # es 프레임워크
+│       ├── api/                                  # API들을 정의  
+│       ├── config/                               # Configuration Bean들을 정의
+│       └── egovframework.javaservice.esframework # es 프레임워크를 정의
 ```
 
-### API 디렉토리 구조
-- 새로운 API를 만들 때 `api` 하위에 도메인별로 생성한다. 
-- API 개발 시 `config`, `egovframework.javaservice.esframework`는 수정하지 않는다. 
+# AutoCode (Template Driven)
 
-```
-reportperformance/       # 새로 만들려는 API의 도메인   
-│    ├── controller/     # controller          
-│    ├── model/          # model
-│       ├── entity/       
-│       ├── dto/          
-│       └── vo/           
-│    └── service/        # service
+## 목적
+Claude가 단일 입력값을 기반으로 Spring API 코드의 빈 템플릿만 생성하기 위한 규칙이다.
+모든 코드는 `${}` 변수 치환 방식으로 생성한다.
+
+---
+
+## 입력 파라미터 정의
+
+```text
+${domain}   // 예: Report
 ```
 
+---
+
+## 내부 파생 규칙
+
+```text
+${requestDto} = ${domain}RequestDTO
+${vo} = ${domain}VO
+${entity} = ${domain}Entity
+```
+
+---
+
+## 1. Controller 템플릿
+
+```java
+package com.arms.api.${domain}.controller;
+
+import lombok.AllArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+import com.arms.api.${domain}.service.${domain}Service;
+import com.arms.api.${domain}.model.dto.${requestDto};
+import com.arms.api.${domain}.model.vo.${vo};
+
+@RestController
+@RequestMapping("/${domain}")
+@AllArgsConstructor
+public class ${domain}Controller {
+
+    private final ${domain}Service ${domain}Service;
+
+    @PostMapping("/${domain}")
+    public List<${vo}> ${domain}(
+        @RequestBody ${requestDto} requestDTO
+    ) {
+        return ${domain}Service.${domain}(requestDTO);
+    }
+}
+```
+
+---
+
+## 2. Service Interface 템플릿
+
+```java
+package com.arms.api.${domain}.service;
+
+import java.util.List;
+import com.arms.api.${domain}.model.dto.${requestDto};
+import com.arms.api.${domain}.model.vo.${vo};
+
+public interface ${domain}Service {
+
+    List<${vo}> ${domain}(${requestDto} requestDTO);
+}
+```
+
+---
+
+## 3. Service Impl 템플릿
+
+```java
+package com.arms.api.${domain}.service;
+
+import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+import com.arms.api.${domain}.model.dto.${requestDto};
+import com.arms.api.${domain}.model.vo.${vo};
+
+@Slf4j
+@Service("${domain}Service")
+@AllArgsConstructor
+public class ${domain}ServiceImpl implements ${domain}Service {
+
+    private final EsCommonRepositoryWrapper<${entity}> esCommonRepositoryWrapper;
+
+    @Override
+    public List<${vo}> ${domain}(${requestDto} requestDTO) {
+
+        log.info("요청: {}", requestDTO);
+
+        return List.of();
+    }
+}
+```
+
+---
+
+## 4. Request DTO 템플릿
+
+```java
+package com.arms.api.${domain}.model.dto;
+
+import lombok.Getter;
+import lombok.Setter;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import lombok.ToString;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@ToString
+public class ${requestDto} extends SearchRequestDTO {
+
+}
+```
+
+---
+
+## 5. VO 템플릿
+
+```java
+package com.arms.api.${domain}.model.vo;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+
+@Getter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class ${vo} {
+
+}
+```
+
+---
+
+## 생성 규칙
+
+Claude는 다음 규칙을 반드시 따른다:
+
+1. 입력은 `${domain}` 하나만 사용한다
+2. 나머지 값은 내부 규칙으로 자동 생성한다
+3. 템플릿 구조만 생성한다
+4. 메서드 내부 로직을 절대 작성하지 않는다
+5. 비즈니스 로직, 조건문, 반복문 작성 금지
+6. return은 반드시 기본값만 사용 (`List.of()` 등)
+7. 추가 필드, 추가 메서드 생성 금지
+8. 주석 생성 금지
+9. 설명 문장 출력 금지
+
+---
+
+## 결과
+
+Claude는 다음만 생성해야 한다:
+
+* Controller
+* Service Interface
+* Service Impl
+* DTO
+* VO
+
+그 외 아무 것도 생성하지 않는다.
 
 ---- 
-## API 개발 패턴
-> API를 새로 만들 때는 신규 문서 엔티티를 추가하지 말고 `AlmIssueEntity`를 활용해서 문서를 조회한다.
+## API 개발 패턴 가이드
 
-이 패턴들은 클로드에게 코딩을 맡길 때 프롬프트에 같이 명시한다.
+### 1. 기본 원칙
 
-### 지연 빌더 패턴
+- Auto Code를 통해 생성된 템플릿을 기반으로 구현한다.
+- 생성된 구조(Controller / Service / Repository)는 변경하지 않는다.
+- 비즈니스 로직만 Service 계층에 작성한다.
 
+---
+
+### 2. 엔티티 사용 규칙 (중요)
+
+- 새로운 API를 개발할 때 **신규 문서 엔티티를 생성하지 않는다.**
+- 기존 테이블 구조를 재사용하는 것을 원칙으로 한다.
+
+---
+
+### 3. 구현 규칙
+
+- DTO는 요청, VO는 응답 전용으로만 사용한다. Record 타입은 사용하지 않는다.
+- 기존 구조를 변경하지 않고 확장하는 방식으로 구현한다.
+- 서비스에서 응답을 반환하는 로직은 아래 중 하나를 선택한다. 
+#### 1. 지연 빌더 패턴
 한 줄 체이닝 빌더를 쓰지 말고, 추가 가공이나 조건 처리를 위해 빌더를 변수로 분리한다.
 
 ```java
@@ -76,53 +256,7 @@ almIssueVOBuilder
 return almIssueVOBuilder.build();           
 ```
 
-### 인자 넘기기 패턴
-
-조건 데이터, 원데이터, 결과값 데이터를 모두 인자로 넘겨서 처리한다.
-결과적으로 인자로 넘긴 객체에 값이 채워지도록 만든다.
-
-```java
-@Override
-public List<AlmIssueEntity> getRelationIssuesByRequirementDTO(TimeAggrDTO timeAggrDTO) {
-
-    List<AlmIssueEntity> returnList = new ArrayList<>();
-    Set<String> totalRecentIdSet = new HashSet<>();
-    Set<String> linkedIssuesRecentIdSet = new HashSet<>();
-    Set<String> keySet = new HashSet<>();
-
-    String field = "updated";
-    String startDate = timeAggrDTO.getStartDate();
-    String endDate = timeAggrDTO.getEndDate();
-
-    processLinkedIssues(totalRecentIdSet, linkedIssuesRecentIdSet, returnList, field, startDate, endDate);
-    processSubtasks(totalRecentIdSet, keySet.stream().toList(), returnList, field, startDate, endDate);
-
-    return returnList.stream()
-            .filter(e -> !Boolean.TRUE.equals(e.getIsReq()))
-            .toList();
-}
-```
-
-### 쿼리 인자 패턴
-
-SimpleQuery를 그대로 Repository에 넘겨서 처리한다.
-
-```java
-@Override
-public List<AlmIssueEntity> getIssuesByRequirementDTO(SimpleQuery<SearchDocDTO> simpleQuery) {
-
-    esCommonRepositoryWrapper.findRecentHits(simpleQuery).toDocs();
-
-    if (ObjectUtils.isEmpty(depth1IssueList)) {
-        return Collections.emptyList();
-    }
-
-    return returnList;
-}
-```
-
-### 최종 조립 패턴
-
+#### 2. 최종 조립 패턴
 필드를 먼저 계산하고 마지막에 객체를 한 번에 생성한다.
 
 ```java
@@ -140,6 +274,29 @@ return new AssigneeIssueCountVO(
 );
 ```
 
+#### 3. 정적 팩토리 패턴 (VO 내부 생성)
+
+* VO 내부에 `static` 메서드로 생성 로직을 정의한다.
+* 네이밍은 `from`, `of`, `create`를 사용한다.
+* 도메인 지식과 생성 로직을 VO 내부로 캡슐화한다.
+* VO와 강하게 연관된 생성 로직은 외부로 분리하지 않는다.
+
+```java
+public class ServerInfoVO {
+
+    public static ServerInfoVO fromEntity(ServerInfoEntity entity) {
+        return ServerInfoVO.builder()
+                .connectId(entity.getConnectId())
+                .userId(entity.getUserId())
+                .passwordOrToken(entity.getPasswordOrToken())
+                .type(entity.getType())
+                .uri(entity.getUri())
+                .createdDate(entity.getCreatedDate())
+                .updatedDate(entity.getUpdatedDate())
+                .build();
+    }
+}
+```
 ---
 
 ## 기본 개발 패턴
@@ -148,9 +305,6 @@ return new AssigneeIssueCountVO(
 
 ### 생성자 주입
 클래스는 기본적으로 롬복 어노테이션 기반의 생성자 주입을 원칙으로 한다.
-
-### No Record
-자바의 record를 사용하지 않고 model/vo/에 정식 VO 클래스로 분리하거나 최종 조립 패턴으로 대체한다.
 
 ### 가드 절 패턴
 
@@ -176,105 +330,7 @@ public String createWiki(WikiDTO wikiDTO) {
     return savedEntity.generateIdWithVersion();
 }
 ```
-### 객체 생성 / 변환 패턴 가이드
-
-#### 1. Static Factory Pattern (정적 팩토리 패턴, VO 내부 생성)
-
-* VO 내부에 `static` 메서드로 생성 로직을 정의한다.
-* 네이밍은 `from`, `of`, `create`를 사용한다.
-* 도메인 지식과 생성 로직을 VO 내부로 캡슐화한다.
-
-```java
-public class ServerInfoVO {
-
-    public static ServerInfoVO fromEntity(ServerInfoEntity entity) {
-        return ServerInfoVO.builder()
-                .connectId(entity.getConnectId())
-                .userId(entity.getUserId())
-                .passwordOrToken(entity.getPasswordOrToken())
-                .type(entity.getType())
-                .uri(entity.getUri())
-                .createdDate(entity.getCreatedDate())
-                .updatedDate(entity.getUpdatedDate())
-                .build();
-    }
-}
-```
-
-#### 규칙
-
-* 단순 변환은 VO 내부에서 처리한다.
-* VO와 강하게 연관된 생성 로직은 외부로 분리하지 않는다.
-
 ---
-
-#### 2. Converter / Mapper Pattern (외부 변환 분리)
-
-* 변환 로직을 별도의 static 클래스에 분리한다.
-* 클래스명은 `*Converter`를 사용한다.
-* 모든 메서드는 `static`으로 선언한다.
-
-```java
-class WikiConverter {
-
-    public static WikiVO toVO(WikiEntity entity) {
-        if (entity == null) return null;
-
-        return WikiVO.builder()
-                .id(entity.getId())
-                .contents(entity.getContents())
-                .wikiId(entity.getWikiId())
-                .author(entity.getAuthor())
-                .version(entity.getVersion())
-                .pdServiceId(entity.getPdServiceId())
-                .createdDate(entity.getCreatedDate())
-                .updatedDate(entity.getUpdatedDate())
-                .build();
-    }
-
-    public static WikiVO emptyVO(String id) {
-        return WikiVO.builder()
-                .id(id)
-                .contents("Empty - Document :: id → " + id)
-                .version(0L)
-                .diagramXmls(Collections.emptyList())
-                .pdServiceId("")
-                .author("")
-                .build();
-    }
-}
-```
-
-#### 규칙
-
-* 변환 로직이 복잡하거나 재사용되는 경우 분리한다.
-* 여러 타입(Entity, DTO, VO) 간 변환이 존재할 때 사용한다.
-* Service 내부에 static inner class로 두는 것도 허용한다.
-
----
-
-#### 3. 선택 기준
-
-* 단순 변환 → Static Factory 사용
-* 변환 복잡 / 재사용 필요 → Converter 분리
-* 도메인 응집도 중요 → VO 내부
-* 계층 간 변환 많음 → 외부 분리
-
----
-
-#### 4. 권장 네이밍
-
-* VO 내부
-
-    * fromEntity
-    * of
-    * create
-
-* Converter
-
-    * toVO
-    * toDTO
-    * from
 
 ### 객체, 컬렉션의 null, isEmpty 체크
 
@@ -325,147 +381,10 @@ if (list.isEmpty()) {}
 * 중첩 필드는 점 표기법으로 접근한다. (예: `"priority.priority_name"`, `"cReqProperty.cReqPriorityName"`)
 * 매핑에 존재하지 않는 필드는 추가하지 않는다.
 
-### fieldAlias 사용 시 주의점 
+### fieldAlias 사용 시 주의점
 * .valueByName(), .countByName()을 사용하지 않는다면 `mainFieldAlias()`, `subFieldAlias()`를 추가하지 않는다.
 
 ### 쿼리 필드 상수화 금지
 * 쿼리 필드는 재사용하지 않는다. 따라서 상수 없이 리터럴로 그대로 유지한다.
 
 --- 
-# 개발 표준 가이드라인
-
-## 1단계: 사전 분석 및 설계 (Preparation)
-
-코드를 작성하기 전에 시스템의 근간이 되는 구조와 규칙을 먼저 정의하는 단계이다.
-
-### 엔티티 분석
-
-프로젝트 최상단의 `AlmIssueEntity.md`와 실제 Java 클래스 `AlmIssueEntity.java`를 반드시 대조하여 데이터 구조를 정확히 이해한다.
-필드의 의미, 타입, 관계, 추가적인 파생 정보까지 모두 파악하는 것이 기본 전제이다.
-
-### 패턴 결정
-
-비즈니스 요구사항에 따라 사용할 쿼리 패턴을 사전에 결정한다.
-
-* 단순 조회는 `SimpleQuery`를 사용한다
-* 집계 기반 데이터는 `AggregationRequestDTO`를 사용한다
-* 복합 집계 및 다중 조건은 `CompositeRequestDTO`를 사용한다
-
-쿼리 타입 선택은 이후 구현 방향을 결정하는 핵심 기준이다.
-
-### 표준 준수
-
-`CLAUDE.md`에 정의된 ES 쿼리 작성 패턴을 반드시 숙지하고 이를 기준으로 설계를 진행한다.
-임의 방식으로 쿼리를 작성하는 것은 금지한다.
-
----
-
-## 2단계: 아키텍처 및 디렉토리 구조 설계 (Structure)
-
-레이어드 아키텍처 원칙에 따라 시스템의 물리적 구조를 정의하는 단계이다.
-
-### 디렉토리 네이밍
-
-모든 디렉토리는 소문자로 작성한다.
-동일한 목적의 디렉토리를 중복 생성하는 것은 금지한다.
-
-### 레이어 분리
-
-역할에 따라 명확히 분리한다.
-
-* controller: 외부 요청 처리
-* service: 비즈니스 로직
-* model: 데이터 구조
-
-  * dto: 요청 및 응답 객체
-  * vo: 값 객체
-
-각 레이어는 책임이 명확히 구분되어야 한다.
-
-### 의존성 원칙
-
-서비스는 레포지토리에 의존할 수 있다.
-레포지토리가 서비스를 참조하는 역방향 의존은 허용하지 않는다.
-
-의존성은 반드시 단방향으로 유지한다.
-
----
-
-## 3단계: 서비스 레이어 구현 (Service & Business Logic)
-
-비즈니스 로직의 중심이 되는 계층이다.
-
-### 구성 방식
-
-기능 단위로 인터페이스와 구현 클래스를 한 쌍으로 구성한다.
-구현 클래스에는 `@Service`를 명시한다.
-
-### 로직 배치
-
-모든 비즈니스 로직은 서비스 레이어에만 작성한다.
-컨트롤러에는 비즈니스 로직을 작성하지 않는다.
-
-### 변환 로직 금지
-
-서비스 내부에 데이터 변환 로직을 직접 작성하지 않는다.
-동일한 변환 로직을 여러 곳에 중복 정의하는 것도 금지한다.
-
-변환은 별도의 계층 또는 공통 모듈에서 처리하는 것이 원칙이다.
-
-### 쿼리 구현
-
-사전 단계에서 선택한 쿼리 패턴을 기반으로 로직을 구현한다.
-ES 쿼리 작성 규칙을 반드시 준수한다.
-
----
-
-## 4단계: 컨트롤러 레이어 구현 (Interface)
-
-외부와의 통신을 담당하는 계층이다.
-
-### 네이밍 및 설정
-
-클래스명은 `~Controller`로 정의한다.
-`@RestController`와 `@RequestMapping`을 사용한다.
-JSP 기반 방식은 사용하지 않는다.
-
-### 엔드포인트 설계
-
-URL은 명확한 의미를 가지도록 작성한다.
-버전 정보(v2 등)나 모호한 표현은 포함하지 않는다.
-가독성을 위해 하이픈(-)을 사용한다.
-
-### HTTP Method 기준
-
-기본적으로 REST 원칙에 따라 Method를 선택한다.
-단, GET 요청이라도 전달해야 할 DTO 필드가 많다면 POST 사용을 고려한다.
-
-### 제약 사항
-
-컨트롤러에서 VO 생성 또는 비즈니스 가공 로직을 작성하지 않는다.
-서비스 호출에만 집중한다.
-
----
-
-## 5단계: 모델 및 코드 컨벤션 (Detail & Documentation)
-
-데이터 구조와 코드 가독성을 정의하는 규칙이다.
-
-### 네이밍 규칙
-
-데이터 전달 객체는 `~DTO`로 정의한다.
-값 객체는 `~VO`로 정의한다.
-
-이 규칙은 모든 모델에 일관되게 적용한다.
-
-### 주석 규칙
-
-#### 클래스 주석
-
-클래스 최상단에 `/* */` 형태로 상세 설명을 작성한다.
-해당 클래스의 역할과 책임을 명확히 기술한다.
-
-#### 메서드 주석
-
-라인 단위 `//` 주석 사용은 지양한다.
-메서드 상단에 요약 형태로 작성하며 `DESC::` 접두어를 사용한다.
